@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>電力連連樂</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#080b10;
+    --bg-2:#0d131c;
+    --panel:#111924;
+    --panel-2:#0e1520;
+    --line:#1c2836;
+    --line-soft:#141d29;
+    --text:#e7f0fa;
+    --muted:#7d90a6;
+    --accent:#4dd8ff;
+    --accent-dim:#2a4a58;
+    --danger:#ff5c5c;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse at 20% -10%, #10202b 0%, transparent 55%),
+      radial-gradient(ellipse at 90% 10%, #1a1030 0%, transparent 50%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',system-ui,sans-serif;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:20px 14px 40px;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .app{width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:16px;}
+
+  header{width:100%;text-align:center;}
+  .title{
+    font-family:'Chakra Petch',sans-serif;
+    font-weight:700;
+    font-size:28px;
+    letter-spacing:2px;
+    margin:0;
+    background:linear-gradient(90deg,#4dd8ff,#8effc9);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    text-shadow:0 0 26px rgba(77,216,255,.25);
+  }
+  .subtitle{
+    margin:6px 0 0;
+    color:var(--muted);
+    font-size:13px;
+    letter-spacing:.3px;
+  }
+
+  .hud{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:10px 14px;
+  }
+  .lv-readout{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;
+    font-size:15px;
+    color:#8effc9;
+    background:#05100c;
+    border:1px solid #163326;
+    padding:5px 10px;
+    border-radius:8px;
+    text-shadow:0 0 10px rgba(142,255,201,.55);
+    letter-spacing:1px;
+    white-space:nowrap;
+  }
+  .progress-dots{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+    justify-content:center;
+    flex:1;
+  }
+  .pdot{
+    width:11px;height:11px;border-radius:50%;
+    background:currentColor;
+    opacity:.28;
+    transition:opacity .25s ease, box-shadow .25s ease;
+  }
+  .pdot.on{opacity:1; box-shadow:0 0 8px currentColor;}
+
+  .hint-battery{display:flex;gap:3px;align-items:center;}
+  .hbolt{font-size:14px; opacity:.22; filter:grayscale(1);}
+  .hbolt.on{opacity:1; filter:none; text-shadow:0 0 8px #ffd24d;}
+
+  .stage{width:100%;display:flex;justify-content:center;}
+  .board-wrap{
+    position:relative;
+    width:min(92vw,480px);
+    aspect-ratio:1/1;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:inset 0 0 40px rgba(0,0,0,.45);
+    overflow:hidden;
+  }
+  #board-svg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;}
+  #board-grid{
+    position:absolute;inset:0;
+    display:grid;
+    touch-action:none;
+  }
+  .cell{width:100%;height:100%;}
+
+  .wire{fill:none;stroke-linecap:round;stroke-linejoin:round;}
+  .wire.partial{opacity:.5;}
+  .wire.solved{opacity:1;}
+  .spark{fill:none;stroke:#f4fbff;stroke-linecap:round;opacity:.95;}
+  @keyframes flow{to{stroke-dashoffset:-.64;}}
+  .spark{stroke-dasharray:.14 .5; animation:flow 1.1s linear infinite;}
+  @media (prefers-reduced-motion:reduce){ .spark{animation:none; opacity:.5;} }
+
+  .bulb-outer{opacity:.9;}
+  .bulb-inner{opacity:.95;}
+  .bulb.lit{filter:url(#glow);}
+
+  .controls{
+    width:100%;
+    display:flex;
+    gap:10px;
+  }
+  button{
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:14px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--panel);
+    color:var(--text);
+    padding:12px 14px;
+    cursor:pointer;
+    flex:1;
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    transition:transform .12s ease, border-color .2s ease, background .2s ease;
+  }
+  button:active{transform:scale(.97);}
+  button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  #hint-btn{border-color:#3a4c22; background:#131c0f; color:#d7ffb0;}
+  #hint-btn:disabled{opacity:.4; cursor:not-allowed; transform:none;}
+  #reset-btn{color:#ffb9b9; border-color:#3a2020; background:#1a1112;}
+
+  .toast{
+    min-height:18px;
+    font-size:12.5px;
+    color:#ffcf8a;
+    text-align:center;
+    opacity:0;
+    transition:opacity .25s ease;
+  }
+  .toast.show{opacity:1;}
+
+  .footer-link{
+    background:none;border:none;color:var(--muted);
+    font-size:12px;text-decoration:underline;cursor:pointer;
+    padding:4px;flex:none;
+  }
+
+  .win-overlay{
+    position:fixed;inset:0;
+    background:rgba(4,7,11,.72);
+    backdrop-filter:blur(4px);
+    display:flex;align-items:center;justify-content:center;
+    z-index:20;
+    opacity:0; pointer-events:none;
+    transition:opacity .25s ease;
+  }
+  .win-overlay.show{opacity:1; pointer-events:auto;}
+  .win-card{
+    background:var(--panel);
+    border:1px solid #234;
+    border-radius:18px;
+    padding:28px 26px;
+    text-align:center;
+    width:min(86vw,340px);
+    box-shadow:0 0 60px rgba(77,216,255,.15);
+  }
+  .win-bolt{font-size:40px; text-shadow:0 0 20px #ffd24d; animation:pulse 1.4s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.12);}}
+  .win-title{font-family:'Chakra Petch',sans-serif; font-size:20px; font-weight:700; margin:10px 0 4px;}
+  .win-sub{color:var(--muted); font-size:13px; margin:0 0 18px;}
+  .win-card button{width:100%;}
+  #next-btn{background:linear-gradient(90deg,#1a4d5c,#123a2c); border-color:#2a5a4a; color:#c8fff0;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 class="title">⚡ 電力連連樂</h1>
+    <p class="subtitle">拖曳相同顏色的端點，接通管線才能通電</p>
+  </header>
+
+  <div class="hud">
+    <div class="lv-readout" id="lv-readout">LV.01</div>
+    <div class="progress-dots" id="progress-dots"></div>
+    <div class="hint-battery" id="hint-battery"></div>
+  </div>
+
+  <div class="stage">
+    <div class="board-wrap">
+      <svg id="board-svg" viewBox="0 0 5 5" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="0.16" result="b"/>
+            <feMerge>
+              <feMergeNode in="b"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+        <g id="grid-bg"></g>
+        <g id="wires-group"></g>
+        <g id="endpoints-group"></g>
+      </svg>
+      <div id="board-grid"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="controls">
+    <button id="hint-btn">💡 提示 <span id="hint-count">3</span></button>
+    <button id="reset-btn">↺ 重置本關</button>
+  </div>
+  <button class="footer-link" id="restart-game">從第 1 關重新開始整個遊戲</button>
+</div>
+
+<div class="win-overlay" id="win-overlay">
+  <div class="win-card">
+    <div class="win-bolt">⚡</div>
+    <p class="win-title" id="win-title">這關電力全開！</p>
+    <p class="win-sub" id="win-sub">所有管線都已通電成功</p>
+    <button id="next-btn">下一關 →</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const PALETTE = ['#4dd8ff','#ffb13d','#ff4da6','#4dff9e','#b37aff','#ff5c5c','#f4ff4d','#5c8cff','#2de0c2'];
+
+  const svg = document.getElementById('board-svg');
+  const gridBg = document.getElementById('grid-bg');
+  const wiresGroup = document.getElementById('wires-group');
+  const endpointsGroup = document.getElementById('endpoints-group');
+  const boardGrid = document.getElementById('board-grid');
+  const lvReadout = document.getElementById('lv-readout');
+  const progressDots = document.getElementById('progress-dots');
+  const hintBattery = document.getElementById('hint-battery');
+  const hintCountEl = document.getElementById('hint-count');
+  const hintBtn = document.getElementById('hint-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  const restartGameBtn = document.getElementById('restart-game');
+  const toastEl = document.getElementById('toast');
+  const winOverlay = document.getElementById('win-overlay');
+  const nextBtn = document.getElementById('next-btn');
+
+  let level = 1;
+  let puzzle = null;   // {size, colorsMeta:[{id,hex,ep1,ep2}]}
+  let size = 5;
+  let occupied = [];   // size x size -> colorId or null
+  let userPaths = [];  // per color: [{r,c}, ...]
+  let solved = [];     // per color: bool
+  let hintsLeft = 3;
+  let dragging = false;
+  let dragColorId = null;
+  let toastTimer = null;
+
+  // ---------- helpers ----------
+  function randomInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+  function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+  function key(cell){ return cell.r+','+cell.c; }
+  function neighbors(cell, n){
+    const list=[];
+    if(cell.r>0) list.push({r:cell.r-1,c:cell.c});
+    if(cell.r<n-1) list.push({r:cell.r+1,c:cell.c});
+    if(cell.c>0) list.push({r:cell.r,c:cell.c-1});
+    if(cell.c<n-1) list.push({r:cell.r,c:cell.c+1});
+    return list;
+  }
+  function isEndpointCell(colorId,r,c){
+    const cm = puzzle.colorsMeta[colorId];
+    return (cm.ep1.r===r&&cm.ep1.c===c) || (cm.ep2.r===r&&cm.ep2.c===c);
+  }
+  function endpointColorAt(r,c){
+    for(const cm of puzzle.colorsMeta){
+      if(cm.ep1.r===r&&cm.ep1.c===c) return {id:cm.id};
+      if(cm.ep2.r===r&&cm.ep2.c===c) return {id:cm.id};
+    }
+    return null;
+  }
+
+  // ---------- difficulty ----------
+  function calcSize(lv){ return Math.min(5 + Math.floor((lv-1)/2), 10); }
+  function calcColors(lv, n){
+    let base = 3 + Math.floor((lv-1)/1.5);
+    base = Math.min(base, PALETTE.length);
+    const maxForSize = Math.floor((n*n)/4);
+    return Math.max(3, Math.min(base, maxForSize, PALETTE.length));
+  }
+
+  // ---------- generation ----------
+  function tryGenerate(n, wantColors){
+    const grid = Array.from({length:n},()=>Array(n).fill(null));
+    const colors = [];
+    const minLen = 2, maxLen = Math.max(3, Math.floor(n*1.3));
+    let attempts = 0;
+    while(colors.length < wantColors && attempts < 500){
+      attempts++;
+      const empties=[];
+      for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(grid[r][c]===null) empties.push({r,c});
+      if(empties.length===0) break;
+      shuffle(empties);
+      const start = empties[0];
+      let path=[start];
+      grid[start.r][start.c]='X';
+      const targetLen = randomInt(minLen, maxLen);
+      let cur = start;
+      for(let step=1; step<targetLen; step++){
+        const nbrs = neighbors(cur,n).filter(nb=>grid[nb.r][nb.c]===null);
+        if(nbrs.length===0) break;
+        shuffle(nbrs);
+        const next = nbrs[0];
+        grid[next.r][next.c]='X';
+        path.push(next);
+        cur = next;
+      }
+      if(path.length>=2){
+        colors.push({path});
+      } else {
+        for(const p of path) grid[p.r][p.c]=null;
+      }
+    }
+    return colors;
+  }
+
+  function generatePuzzle(lv){
+    const n = calcSize(lv);
+    const want = calcColors(lv, n);
+    let colors = [];
+    for(let t=0;t<30;t++){
+      colors = tryGenerate(n, want);
+      if(colors.length>=3) break;
+    }
+    if(colors.length<3) colors = tryGenerate(n, 3);
+    const colorsMeta = colors.map((c,i)=>({
+      id:i,
+      hex:PALETTE[i % PALETTE.length],
+      ep1:c.path[0],
+      ep2:c.path[c.path.length-1]
+    }));
+    return {size:n, colorsMeta};
+  }
+
+  // ---------- board build / render ----------
+  function buildBoardDOM(){
+    svg.setAttribute('viewBox', '0 0 '+size+' '+size);
+    boardGrid.style.gridTemplateColumns = 'repeat('+size+', 1fr)';
+    boardGrid.style.gridTemplateRows = 'repeat('+size+', 1fr)';
+    boardGrid.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    for(let r=0;r<size;r++){
+      for(let c=0;c<size;c++){
+        const d = document.createElement('div');
+        d.className='cell';
+        d.dataset.row=r; d.dataset.col=c;
+        frag.appendChild(d);
+      }
+    }
+    boardGrid.appendChild(frag);
+
+    gridBg.innerHTML='';
+    const NS='http://www.w3.org/2000/svg';
+    for(let r=0;r<size;r++){
+      for(let c=0;c<size;c++){
+        const dot = document.createElementNS(NS,'circle');
+        dot.setAttribute('cx', c+0.5);
+        dot.setAttribute('cy', r+0.5);
+        dot.setAttribute('r', 0.045);
+        dot.setAttribute('fill', '#223247');
+        gridBg.appendChild(dot);
+      }
+    }
+  }
+
+  function renderAll(){
+    const NS='http://www.w3.org/2000/svg';
+    wiresGroup.innerHTML='';
+    endpointsGroup.innerHTML='';
+
+    for(const cm of puzzle.colorsMeta){
+      const path = userPaths[cm.id];
+      if(path.length>=2){
+        const d = 'M ' + path.map(p=>(p.c+0.5)+','+(p.r+0.5)).join(' L ');
+        const isSolved = solved[cm.id];
+
+        const base = document.createElementNS(NS,'path');
+        base.setAttribute('d', d);
+        base.setAttribute('class', 'wire ' + (isSolved?'solved':'partial'));
+        base.setAttribute('stroke', cm.hex);
+        base.setAttribute('stroke-width', isSolved ? 0.26 : 0.2);
+        if(isSolved) base.setAttribute('filter','url(#glow)');
+        wiresGroup.appendChild(base);
+
+        if(isSolved){
+          const spark = document.createElementNS(NS,'path');
+          spark.setAttribute('d', d);
+          spark.setAttribute('class','spark');
+          spark.setAttribute('stroke-width', 0.07);
+          wiresGroup.appendChild(spark);
+        }
+      }
+
+      [cm.ep1, cm.ep2].forEach(ep=>{
+        const isSolved = solved[cm.id];
+        const outer = document.createElementNS(NS,'circle');
+        outer.setAttribute('cx', ep.c+0.5);
+        outer.setAttribute('cy', ep.r+0.5);
+        outer.setAttribute('r', 0.34);
+        outer.setAttribute('fill', '#0b121a');
+        outer.setAttribute('stroke', cm.hex);
+        outer.setAttribute('stroke-width', 0.06);
+        outer.setAttribute('class','bulb-outer bulb'+(isSolved?' lit':''));
+        if(isSolved) outer.setAttribute('filter','url(#glow)');
+        endpointsGroup.appendChild(outer);
+
+        const inner = document.createElementNS(NS,'circle');
+        inner.setAttribute('cx', ep.c+0.5);
+        inner.setAttribute('cy', ep.r+0.5);
+        inner.setAttribute('r', isSolved?0.2:0.15);
+        inner.setAttribute('fill', cm.hex);
+        inner.setAttribute('opacity', isSolved?1:0.6);
+        inner.setAttribute('class','bulb-inner');
+        endpointsGroup.appendChild(inner);
+      });
+    }
+  }
+
+  function updateHUD(){
+    lvReadout.textContent = 'LV.' + String(level).padStart(2,'0');
+
+    progressDots.innerHTML='';
+    puzzle.colorsMeta.forEach(cm=>{
+      const dot=document.createElement('span');
+      dot.className='pdot'+(solved[cm.id]?' on':'');
+      dot.style.color=cm.hex;
+      progressDots.appendChild(dot);
+    });
+
+    hintBattery.innerHTML='';
+    for(let i=0;i<3;i++){
+      const b=document.createElement('span');
+      b.className='hbolt'+(i<hintsLeft?' on':'');
+      b.textContent='⚡';
+      hintBattery.appendChild(b);
+    }
+    hintCountEl.textContent = hintsLeft;
+    const allSolved = solved.every(Boolean);
+    hintBtn.disabled = hintsLeft<=0 || allSolved;
+  }
+
+  function showToast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>toastEl.classList.remove('show'), 2200);
+  }
+
+  // ---------- game state transitions ----------
+  function freeColorNonEndpointCells(colorId){
+    for(const p of userPaths[colorId]){
+      if(!isEndpointCell(colorId,p.r,p.c)) occupied[p.r][p.c]=null;
+    }
+  }
+
+  function initProgress(){
+    occupied = Array.from({length:size},()=>Array(size).fill(null));
+    userPaths = puzzle.colorsMeta.map(()=>[]);
+    solved = puzzle.colorsMeta.map(()=>false);
+    for(const cm of puzzle.colorsMeta){
+      occupied[cm.ep1.r][cm.ep1.c]=cm.id;
+      occupied[cm.ep2.r][cm.ep2.c]=cm.id;
+    }
+    hintsLeft = 3;
+    dragging=false; dragColorId=null;
+  }
+
+  function startLevel(newPuzzle){
+    puzzle = newPuzzle;
+    size = puzzle.size;
+    initProgress();
+    buildBoardDOM();
+    renderAll();
+    updateHUD();
+    hideWin();
+  }
+
+  function resetProgress(){
+    initProgress();
+    renderAll();
+    updateHUD();
+    hideWin();
+  }
+
+  function checkWinAll(){
+    if(solved.every(Boolean)) showWin();
+  }
+
+  function showWin(){
+    winOverlay.classList.add('show');
+  }
+  function hideWin(){
+    winOverlay.classList.remove('show');
+  }
+
+  // ---------- BFS for hints ----------
+  function bfsPath(start, end, blocked, n){
+    const startKey=key(start), endKey=key(end);
+    const queue=[start];
+    const visited=new Set([startKey]);
+    const cameFrom={};
+    while(queue.length){
+      const cur = queue.shift();
+      if(cur.r===end.r && cur.c===end.c){
+        const out=[cur];
+        let k=key(cur);
+        while(k!==startKey){
+          const p=cameFrom[k];
+          out.push(p);
+          k=key(p);
+        }
+        out.reverse();
+        return out;
+      }
+      for(const nb of neighbors(cur,n)){
+        const nk = key(nb);
+        if(visited.has(nk)) continue;
+        if(blocked.has(nk) && nk!==endKey) continue;
+        visited.add(nk);
+        cameFrom[nk]=cur;
+        queue.push(nb);
+      }
+    }
+    return null;
+  }
+
+  function useHint(){
+    if(hintsLeft<=0) return;
+    const target = puzzle.colorsMeta.find(cm=>!solved[cm.id]);
+    if(!target) return;
+
+    freeColorNonEndpointCells(target.id);
+    userPaths[target.id]=[];
+
+    const blocked = new Set();
+    for(let r=0;r<size;r++){
+      for(let c=0;c<size;c++){
+        const o = occupied[r][c];
+        if(o!=null && o!==target.id) blocked.add(key({r,c}));
+      }
+    }
+    const path = bfsPath(target.ep1, target.ep2, blocked, size);
+    if(!path){
+      showToast('這個顏色暫時被其他管線卡住了，試著重畫已完成的管線！');
+      renderAll(); updateHUD();
+      return;
+    }
+    for(const p of path) occupied[p.r][p.c]=target.id;
+    userPaths[target.id]=path;
+    solved[target.id]=true;
+    hintsLeft--;
+    renderAll(); updateHUD(); checkWinAll();
+  }
+
+  // ---------- pointer interaction ----------
+  function onPointerDown(e){
+    const cellEl = e.target.closest('.cell');
+    if(!cellEl) return;
+    const r=+cellEl.dataset.row, c=+cellEl.dataset.col;
+
+    const ep = endpointColorAt(r,c);
+    if(ep){
+      freeColorNonEndpointCells(ep.id);
+      userPaths[ep.id] = [{r,c}];
+      solved[ep.id] = false;
+      dragging = true; dragColorId = ep.id;
+      try{ boardGrid.setPointerCapture(e.pointerId); }catch(err){}
+      renderAll(); updateHUD();
+      return;
+    }
+
+    const owner = occupied[r][c];
+    if(owner!=null){
+      const path = userPaths[owner];
+      const idx = path.findIndex(p=>p.r===r&&p.c===c);
+      if(idx===-1) return;
+      for(let k2=idx+1;k2<path.length;k2++){
+        const p = path[k2];
+        if(!isEndpointCell(owner,p.r,p.c)) occupied[p.r][p.c]=null;
+      }
+      userPaths[owner] = path.slice(0, idx+1);
+      solved[owner] = false;
+      dragging = true; dragColorId = owner;
+      try{ boardGrid.setPointerCapture(e.pointerId); }catch(err){}
+      renderAll(); updateHUD();
+    }
+  }
+
+  function onPointerMove(e){
+    if(!dragging) return;
+    e.preventDefault();
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const cellEl = el && el.closest ? el.closest('.cell') : null;
+    if(!cellEl) return;
+    const r=+cellEl.dataset.row, c=+cellEl.dataset.col;
+
+    const path = userPaths[dragColorId];
+    const last = path[path.length-1];
+    if(last.r===r && last.c===c) return;
+
+    if(path.length>=2){
+      const prev = path[path.length-2];
+      if(prev.r===r && prev.c===c){
+        const removed = path.pop();
+        if(!isEndpointCell(dragColorId, removed.r, removed.c)) occupied[removed.r][removed.c]=null;
+        solved[dragColorId]=false;
+        renderAll(); updateHUD();
+        return;
+      }
+    }
+
+    const dr=Math.abs(last.r-r), dc=Math.abs(last.c-c);
+    if(!((dr===1&&dc===0)||(dr===0&&dc===1))) return;
+
+    const ep = endpointColorAt(r,c);
+    if(ep){
+      if(ep.id===dragColorId){
+        const startCell = path[0];
+        if(startCell.r===r && startCell.c===c) return;
+        path.push({r,c});
+        solved[dragColorId]=true;
+        dragging=false;
+        renderAll(); updateHUD(); checkWinAll();
+      }
+      return;
+    }
+
+    const owner = occupied[r][c];
+    if(owner!=null && owner!==dragColorId) return;
+    occupied[r][c]=dragColorId;
+    path.push({r,c});
+    renderAll();
+  }
+
+  function onPointerUp(e){
+    if(dragging){
+      dragging=false;
+      try{ boardGrid.releasePointerCapture(e.pointerId); }catch(err){}
+      updateHUD();
+    }
+  }
+
+  boardGrid.addEventListener('pointerdown', onPointerDown);
+  boardGrid.addEventListener('pointermove', onPointerMove, {passive:false});
+  boardGrid.addEventListener('pointerup', onPointerUp);
+  boardGrid.addEventListener('pointercancel', onPointerUp);
+
+  hintBtn.addEventListener('click', useHint);
+  resetBtn.addEventListener('click', resetProgress);
+  restartGameBtn.addEventListener('click', ()=>{
+    level = 1;
+    startLevel(generatePuzzle(level));
+  });
+  nextBtn.addEventListener('click', ()=>{
+    level += 1;
+    startLevel(generatePuzzle(level));
+  });
+
+  // ---------- boot ----------
+  startLevel(generatePuzzle(level));
+})();
+</script>
+</body>
+</html>
